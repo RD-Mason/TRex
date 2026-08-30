@@ -26,6 +26,15 @@ public class LanguageManager {
         /// download / delete / enable path must use this untouched value instead.
         public let tesseractCode: String?
 
+        /// Whether this language's Tesseract package is present on disk.
+        ///
+        /// Separate from `isDownloaded`, which is always true for Vision languages
+        /// because those models ship with the OS. Conflating the two made the
+        /// Tesseract tab unusable for anything Vision also supports: such an entry
+        /// only became visible there once its package was downloaded, and the only
+        /// way to download it was from that tab.
+        public let isTesseractPackageDownloaded: Bool
+
         /// Code to hand to Tesseract. Falls back to mapping for Vision-only entries.
         public var resolvedTesseractCode: String {
             tesseractCode ?? LanguageCodeMapper.toTesseract(code)
@@ -59,6 +68,10 @@ public class LanguageManager {
         // Get downloaded Tesseract languages
         let downloadedTesseractLanguages = Set(tesseractEngine.availableLanguages())
 
+        // Everything Tesseract offers, used to tell "no package exists" apart from
+        // "package exists but is not downloaded yet"
+        let tesseractCatalogue = Set(LanguageDownloader.allAvailableLanguages().map(\.code))
+
         // Add Vision languages
         for rawCode in visionLanguageCodes {
             let mapped = LanguageCodeMapper.standardize(rawCode)
@@ -79,16 +92,21 @@ public class LanguageManager {
             
             let flagEmoji = getFlagEmoji(for: code)
             let tesseractCode = LanguageCodeMapper.toTesseract(code)
-            let isDownloaded = downloadedTesseractLanguages.contains(tesseractCode)
+            let packageDownloaded = downloadedTesseractLanguages.contains(tesseractCode)
+            let packageAvailable = tesseractCatalogue.contains(tesseractCode)
 
             languages.append(Language(
                 code: code,
                 displayName: displayName,
                 flagEmoji: flagEmoji,
-                source: isDownloaded ? .both : .vision,
+                // Offered by both engines as soon as a package *exists* — waiting for
+                // it to be downloaded first is what hid these entries from the
+                // Tesseract tab, leaving no way to ever download them.
+                source: packageAvailable ? .both : .vision,
                 isDownloaded: true,
                 fileSize: nil,
-                tesseractCode: tesseractCode
+                tesseractCode: tesseractCode,
+                isTesseractPackageDownloaded: packageDownloaded
             ))
             addedCodes.insert(code)
             addedDisplayNames.insert(displayName)
@@ -121,7 +139,8 @@ public class LanguageManager {
                 source: .tesseract,
                 isDownloaded: isDownloaded,
                 fileSize: langInfo.fileSize,
-                tesseractCode: langInfo.code
+                tesseractCode: langInfo.code,
+                isTesseractPackageDownloaded: isDownloaded
             ))
             addedCodes.insert(standardCode)
             addedDisplayNames.insert(displayName)

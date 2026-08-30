@@ -235,7 +235,9 @@ struct LanguageRow: View {
                 }
                 
                 HStack(spacing: 6) {
-                    Text(language.code)
+                    // Show the code that actually gets downloaded, not the
+                    // standardized identifier
+                    Text(language.resolvedTesseractCode)
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                     
@@ -253,8 +255,10 @@ struct LanguageRow: View {
             
             Spacer()
             
-            // Action Buttons
-            if language.isDownloaded {
+            // Action Buttons — keyed to the Tesseract package, not to Vision
+            // availability, otherwise every Vision language renders as "installed"
+            // and never offers a download.
+            if language.isTesseractPackageDownloaded {
                 // Active toggle for downloaded Tesseract languages
                 Toggle("", isOn: Binding(
                     get: { isSelected },
