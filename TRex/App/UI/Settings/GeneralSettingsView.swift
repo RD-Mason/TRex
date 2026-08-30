@@ -69,30 +69,17 @@ struct GeneralSettingsView: View {
                     .padding([.leading, .trailing], 10)
             }
 
-            // Only show Recognition Language section when using Apple Vision (not Tesseract)
-            if !preferences.tesseractEnabled {
-                Section(header: Text("Recognition Language")) {
-                    if #available(OSX 13.0, *) {
-                        HStack {
-                            ToggleView(label: "", secondLabel: "Automatic",
-                                       state: $preferences.automaticLanguageDetection,
-                                       width: 0)
-                            Picker(selection: $preferences.recognitionLanguageCode, label: Text("")) {
-                                ForEach(visionLanguages, id: \.code) { language in
-                                    Text(language.displayNameWithFlag)
-                                        .tag(language.code)
-                                }
-                            }
-                            .pickerStyle(.menu)
-                            .labelsHidden()
-                            .disabled(preferences.automaticLanguageDetection)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6)
-                                    .stroke(Color(NSColor.separatorColor.withAlphaComponent(0.3)), lineWidth: 0.5)
-                            )
-                            Spacer()
-                        }
-                    } else {
+            // Always show the Vision recognition language picker.
+            // Hiding it while Tesseract is on left users with no way to set the
+            // Vision language at all: the note pointed at the Tesseract tab, but that
+            // tab only manages Tesseract language packs. Users whose language has no
+            // Tesseract pack (or who later turn Tesseract off) were stuck on en-US.
+            Section(header: Text("Recognition Language")) {
+                if #available(OSX 13.0, *) {
+                    HStack {
+                        ToggleView(label: "", secondLabel: "Automatic",
+                                   state: $preferences.automaticLanguageDetection,
+                                   width: 0)
                         Picker(selection: $preferences.recognitionLanguageCode, label: Text("")) {
                             ForEach(visionLanguages, id: \.code) { language in
                                 Text(language.displayNameWithFlag)
@@ -100,26 +87,36 @@ struct GeneralSettingsView: View {
                             }
                         }
                         .pickerStyle(.menu)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                         .labelsHidden()
                         .disabled(preferences.automaticLanguageDetection)
                         .overlay(
                             RoundedRectangle(cornerRadius: 6)
                                 .stroke(Color(NSColor.separatorColor.withAlphaComponent(0.3)), lineWidth: 0.5)
                         )
+                        Spacer()
                     }
-                    Text("More languages are available in the Tesseract menu")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .padding(.top, 4)
+                } else {
+                    Picker(selection: $preferences.recognitionLanguageCode, label: Text("")) {
+                        ForEach(visionLanguages, id: \.code) { language in
+                            Text(language.displayNameWithFlag)
+                                .tag(language.code)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .labelsHidden()
+                    .disabled(preferences.automaticLanguageDetection)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6)
+                            .stroke(Color(NSColor.separatorColor.withAlphaComponent(0.3)), lineWidth: 0.5)
+                    )
                 }
-            } else {
-                // When Tesseract is enabled, show a note about language configuration
-                Section(header: Text("Language Settings")) {
-                    Text("Language configuration is available in the Tesseract settings tab")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
+                Text(preferences.tesseractEnabled
+                     ? "Tesseract is enabled and takes priority. This language is used when Tesseract has no pack for it."
+                     : "More languages are available in the Tesseract menu")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .padding(.top, 4)
             }
             
             Spacer()
@@ -158,9 +155,8 @@ struct GeneralSettingsView: View {
     /// - Non-MAS builds add CLI install + updates sections (~80pt).
     private var settingsHeight: CGFloat {
         var height: CGFloat = 240
-        if !preferences.tesseractEnabled {
-            height += 60
-        }
+        // Recognition Language section is always visible now
+        height += 60
         if preferences.showMenuBarIcon {
             height += 80
         }
