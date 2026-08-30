@@ -89,11 +89,11 @@ struct TesseractSettingsView: View {
                             ForEach(sortedLanguages, id: \.code) { lang in
                                 LanguageRow(
                                     language: lang,
-                                    isSelected: selectedLanguages.contains(LanguageCodeMapper.toTesseract(lang.code)),
+                                    isSelected: selectedLanguages.contains(lang.resolvedTesseractCode),
                                     isDownloading: isDownloading && downloadingLanguage == lang.code,
                                     downloadProgress: downloadProgress,
                                     onToggle: { isSelected in
-                                        let tesseractCode = LanguageCodeMapper.toTesseract(lang.code)
+                                        let tesseractCode = lang.resolvedTesseractCode
                                         if isSelected {
                                             selectedLanguages.insert(tesseractCode)
                                         } else {
@@ -102,10 +102,10 @@ struct TesseractSettingsView: View {
                                         preferences.tesseractLanguages = Array(selectedLanguages)
                                     },
                                     onDownload: {
-                                        downloadLanguage(lang.code)
+                                        downloadLanguage(lang)
                                     },
                                     onDelete: {
-                                        deleteLanguage(lang.code)
+                                        deleteLanguage(lang)
                                     }
                                 )
                                 .disabled(isDownloading && downloadingLanguage != lang.code)
@@ -161,10 +161,10 @@ struct TesseractSettingsView: View {
         storageInfo = LanguageManager.shared.storageInfo()
     }
     
-    private func downloadLanguage(_ code: String) {
-        let tesseractCode = LanguageCodeMapper.toTesseract(code)
+    private func downloadLanguage(_ lang: LanguageManager.Language) {
+        let tesseractCode = lang.resolvedTesseractCode
         isDownloading = true
-        downloadingLanguage = code
+        downloadingLanguage = lang.code
         downloadProgress = 0
         
         Task {
@@ -196,8 +196,8 @@ struct TesseractSettingsView: View {
         }
     }
     
-    private func deleteLanguage(_ code: String) {
-        let tesseractCode = LanguageCodeMapper.toTesseract(code)
+    private func deleteLanguage(_ lang: LanguageManager.Language) {
+        let tesseractCode = lang.resolvedTesseractCode
         do {
             try LanguageManager.shared.deleteLanguage(tesseractCode)
             selectedLanguages.remove(tesseractCode)

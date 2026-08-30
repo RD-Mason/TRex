@@ -19,6 +19,17 @@ public class LanguageManager {
         public let source: OCRSource
         public let isDownloaded: Bool
         public let fileSize: Int? // in bytes
+        /// Tesseract's own language code, kept verbatim (e.g. "chi_sim").
+        /// `LanguageCodeMapper.standardize` rewrites identifiers into BCP-47 form, which
+        /// turns "chi_sim" into "chi-SIM" — Locale parses "sim" as a region and upper-cases
+        /// it. Tesseract then rejects it with "Language not supported: chi-SIM", so every
+        /// download / delete / enable path must use this untouched value instead.
+        public let tesseractCode: String?
+
+        /// Code to hand to Tesseract. Falls back to mapping for Vision-only entries.
+        public var resolvedTesseractCode: String {
+            tesseractCode ?? LanguageCodeMapper.toTesseract(code)
+        }
         
         public enum OCRSource {
             case vision
@@ -76,7 +87,8 @@ public class LanguageManager {
                 flagEmoji: flagEmoji,
                 source: isDownloaded ? .both : .vision,
                 isDownloaded: true,
-                fileSize: nil
+                fileSize: nil,
+                tesseractCode: tesseractCode
             ))
             addedCodes.insert(code)
             addedDisplayNames.insert(displayName)
@@ -108,7 +120,8 @@ public class LanguageManager {
                 flagEmoji: flagEmoji,
                 source: .tesseract,
                 isDownloaded: isDownloaded,
-                fileSize: langInfo.fileSize
+                fileSize: langInfo.fileSize,
+                tesseractCode: langInfo.code
             ))
             addedCodes.insert(standardCode)
             addedDisplayNames.insert(displayName)
