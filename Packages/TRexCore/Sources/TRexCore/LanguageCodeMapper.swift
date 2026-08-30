@@ -4,6 +4,10 @@ import Foundation
 public enum LanguageCodeMapper {
     /// Normalizes identifiers to a consistent "lang[-Script][-REGION]" format with hyphens
     public static func standardize(_ identifier: String) -> String {
+        // Tesseract codes are not BCP-47 and have no meaningful standardized form;
+        // rewriting them only produces identifiers that match nothing.
+        if isTesseractIdentifier(identifier) { return identifier }
+
         // First, replace underscores with hyphens
         let normalized = identifier.replacingOccurrences(of: "_", with: "-")
 
@@ -25,8 +29,24 @@ public enum LanguageCodeMapper {
         return parts.isEmpty ? identifier : parts.joined(separator: "-")
     }
 
+    /// True when the identifier is already one of Tesseract's own codes.
+    ///
+    /// Tesseract names variants with underscores — "chi_sim", "chi_sim_vert",
+    /// "aze_cyrl". BCP-47 never does; it separates subtags with hyphens. So an
+    /// underscore is a reliable marker that the string came from Tesseract's
+    /// catalogue and must not be rewritten.
+    public static func isTesseractIdentifier(_ code: String) -> Bool {
+        code.contains("_")
+    }
+
     /// Maps standard language codes (e.g., "en-US") to Tesseract language codes (e.g., "eng")
     public static func toTesseract(_ code: String) -> String {
+        // Pass Tesseract's own codes straight through. Running "chi_sim_vert" through
+        // the mapping below turns it into "chi-sim-vert" (underscores become hyphens,
+        // Locale then upper-cases what it reads as a region), and no catalogue holds
+        // that, so downloads and engine init fail with "Language not supported".
+        if isTesseractIdentifier(code) { return code }
+
         let normalizedCode = code.replacingOccurrences(of: "_", with: "-")
         let mapping: [String: String] = [
             // Common languages with region codes

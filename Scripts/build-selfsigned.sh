@@ -17,6 +17,20 @@ DERIVED="./build"
 ENTITLEMENTS="TRex/Resources/TRex-SelfSigned.entitlements"
 APP="$DERIVED/Build/Products/Release/TRex.app"
 
+# Prefer a local certificate over ad-hoc. Ad-hoc pins the designated requirement to
+# the binary's cdhash, so TCC treats every rebuild as a new app and Screen Recording
+# has to be re-granted each time. A certificate pins it to the identifier plus the
+# certificate hash, which rebuilds do not change.
+CERT_NAME="TRex Local Signing"
+if security find-certificate -c "$CERT_NAME" >/dev/null 2>&1; then
+    SIGN_IDENTITY="$CERT_NAME"
+    echo "Signing identity: $CERT_NAME (permissions persist across rebuilds)"
+else
+    SIGN_IDENTITY="-"
+    echo "Signing identity: ad-hoc — run Scripts/create-signing-cert.sh once to stop"
+    echo "  having to re-grant Screen Recording after every rebuild."
+fi
+
 echo "==> Building (Release)"
 # Entitlements are applied at the final codesign step, not here: passing
 # CODE_SIGN_ENTITLEMENTS to xcodebuild leaks it into every SPM dependency target,
@@ -45,9 +59,9 @@ echo "==> Re-signing embedded frameworks"
 find "$APP/Contents/Frameworks" -maxdepth 1 \
     \( -name "*.framework" -o -name "*.dylib" \) -print0 2>/dev/null |
 while IFS= read -r -d '' framework; do
-    codesign --force --sign - --timestamp=none "$framework" 2>/dev/null || true
+    codesign --force --sign "$SIGN_IDENTITY" --timestamp=none "$framework" 2>/dev/null || true
 done
-codesign --force --sign - --timestamp=none \
+codesign --force --sign "$SIGN_IDENTITY" --timestamp=none \
     --entitlements "$ENTITLEMENTS" "$APP" 2>/dev/null
 
 echo "==> Carrying over existing settings"
